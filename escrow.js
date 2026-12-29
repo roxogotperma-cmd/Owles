@@ -63,6 +63,12 @@ function parseFields(text) {
     if (both[1].trim()) out.buyer = both[1].trim();
     if (both[2].trim()) out.seller = both[2].trim();
   }
+  // no labels at all: read the lines in the same order as the form
+  const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
+  const pair = lines[0]?.split('/');
+  if (!Object.keys(out).length && lines.length >= 5 && pair?.length === 2) {
+    Object.assign(out, { buyer: pair[0].trim(), seller: pair[1].trim(), about: lines[1], amt: lines[2], time: lines[3], condition: lines.slice(4).join(' ') });
+  }
   return out;
 }
 
