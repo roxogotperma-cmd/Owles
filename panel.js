@@ -1,3 +1,5 @@
+const { e, buildButton } = require('./emoji.js');
+const { htmlEscape } = require('./parse');
 const { handleAppealDeepLink } = require('./appeal');
 const { handleVerifyDeepLink } = require('./welcome');
 
@@ -19,6 +21,21 @@ function register(bot) {
         if (handled) return;
       }
     }
+  };
+
+  commands.create = async (ctx) => {
+    if (ctx.chat.type !== 'private') return;
+    await ctx.reply(
+      `${e('👋')} Hello ${htmlEscape(ctx.from.first_name)}!\n${e('🛡️')} I'm a Group Manager bot — moderation, force-join, link filtering, and more.`,
+      {
+        parse_mode: 'HTML',
+        reply_markup: {
+          inline_keyboard: [
+            [buildButton('🤖', 'Create Your Own Group Manager Bot', { callback_data: 'clone:create' })]
+          ]
+        }
+      }
+    );
   };
 
   return commands;
