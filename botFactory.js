@@ -24,6 +24,8 @@ const escrow = require('./escrow');
 const COMMAND_MENU = [
   { command: "mm", description: "Start escrow with an MM" },
   { command: "escrow", description: "Start escrow with an MM" },
+  { command: "form", description: "Show the form of a deal" },
+  { command: "info", description: "Full info of a deal" },
   { command: "dinfo", description: "Deal details" },
   { command: "deals", description: "A user's deals" },
   { command: "pdeals", description: "A user's unfinished deals" },
