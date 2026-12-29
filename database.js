@@ -9,7 +9,7 @@ if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
 const db = new Database(config.DB_PATH);
 db.pragma('journal_mode = WAL');
 
-db.exec(`
+const SCHEMA = `
 CREATE TABLE IF NOT EXISTS members (chat_id INTEGER, user_id INTEGER, PRIMARY KEY (chat_id, user_id));
 
 CREATE TABLE IF NOT EXISTS users (
@@ -114,7 +114,21 @@ CREATE TABLE IF NOT EXISTS bot_chats (
   title TEXT,
   PRIMARY KEY (token, chat_id)
 );
-`);
+`;
+db.exec(SCHEMA);
+
+// A DB restored from an older version may lack columns: add whatever is missing.
+const ref = new Database(':memory:');
+ref.exec(SCHEMA);
+for (const { name } of ref.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").all()) {
+  const have = new Set(db.prepare(`PRAGMA table_info(${name})`).all().map((c) => c.name));
+  for (const c of ref.prepare(`PRAGMA table_info(${name})`).all()) {
+    if (have.has(c.name)) continue;
+    db.exec(`ALTER TABLE ${name} ADD COLUMN ${c.name} ${c.type}${c.dflt_value === null ? '' : ` DEFAULT ${c.dflt_value}`}`);
+    console.log(`[db] added ${name}.${c.name}`);
+  }
+}
+ref.close();
 
 // Defensive migrations for chats DBs restored from before these columns existed.
 function tryAlter(sql) {
