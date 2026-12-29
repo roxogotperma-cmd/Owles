@@ -1,15 +1,15 @@
-// EDIT ME. Key = MM's Telegram username (without @, lowercase).
-// slabs: [up to amount, flat fee]. Above the last slab, "percent" applies.
-// THE NUMBERS BELOW ARE SAMPLES, NOT REAL RATES.
-const sample = () => ({
-  INR: { slabs: [[100, 5], [200, 10], [500, 15], [1000, 20]], percent: 2 },
-  USD: { slabs: [[100, 1], [200, 2], [500, 5], [1000, 10]], percent: 2 }
+// [limit, fee]: limit tak ye flat fee, aakhri limit ke baad percent
+const same = (slabs, percent) => ({
+  INR: { slabs, percent },
+  USD: { slabs, percent }
 });
 
+const snagFees = same([[199.99, 10], [399.99, 15], [799.99, 20], [1499.99, 30]], 2);
+
 const FEES = {
-  xeny: sample(),
-  owl: sample(),
-  snag: sample()
+  owlogu: same([[499.99, 10], [999.99, 20]], 1),
+  snaggu: snagFees,
+  xenyy: snagFees
 };
 
 function feeFor(mmUsername, amount, cur) {
