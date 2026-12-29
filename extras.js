@@ -66,6 +66,14 @@ function register(bot) {
     }
   };
 
+  commands.aitest = async (ctx) => {
+    if (!config.isMaster(ctx.from.id)) return ctx.reply('<code>Owner only.</code>', HTML);
+    const errors = [];
+    const out = await require('./ai').extract('buyer @alice, seller @bobby, $5 for a logo, 1h, none', errors);
+    const result = `${Object.keys(out).length ? '✅ AI works' : '❌ AI failed'}\n${errors.join('\n')}`;
+    await ctx.reply(`<blockquote>${htmlEscape(result)}</blockquote>`, HTML);
+  };
+
   return commands;
 }
 
