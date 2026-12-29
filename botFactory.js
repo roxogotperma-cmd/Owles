@@ -22,57 +22,24 @@ const extras = require('./extras');
 const escrow = require('./escrow');
 
 const COMMAND_MENU = [
-  { command: 'mm', description: 'Start escrow with an MM' },
-  { command: 'escrow', description: 'Start escrow with an MM' },
-  { command: 'addmm', description: 'GC owner: add escrow MM' },
-  { command: 'rmmm', description: 'GC owner: remove escrow MM' },
-  { command: 'edit', description: 'MM: correct a deal form' },
-  { command: 'recived', description: 'MM: funds received' },
-  { command: 'release', description: 'MM: release to seller' },
-  { command: 'refund', description: 'MM: refund to buyer' },
-  { command: 'sent', description: 'MM: payment sent, complete deal' },
-  { command: 'comp', description: 'MM: mark deal completed' },
-  { command: 'close', description: 'MM: close a deal' },
-  { command: 'dlt', description: 'MM: delete a deal' },
-  { command: 'dinfo', description: 'Deal details' },
-  { command: 'pending', description: 'Pending deals' },
-  { command: 'active', description: 'Active deals' },
-  { command: 'completed', description: 'Completed deals' },
-  { command: 'deals', description: 'A user\'s deals' },
-  { command: 'pdeals', description: 'A user\'s unfinished deals' },
-  { command: 'mention', description: 'all: tag every member' },
-  { command: 'purge', description: 'Delete from replied message' },
-  { command: 'backupnow', description: 'Owner: back up database now' },
-  { command: 'start', description: 'Open the bot panel' },
-  { command: 'ban', description: 'Ban a user (optional duration + reason)' },
-  { command: 'mute', description: 'Mute a user (optional duration + reason)' },
-  { command: 'kick', description: 'Remove a user from the group' },
-  { command: 'kickme', description: 'Leave the group yourself' },
-  { command: 'gban', description: 'Globally ban a user across all groups' },
-  { command: 'ungban', description: 'Remove a global ban' },
-  { command: 'promote', description: 'Promote a user to admin' },
-  { command: 'demote', description: 'Demote an admin' },
-  { command: 'approve', description: 'Exempt a user from filters/restrictions' },
-  { command: 'unapprove', description: 'Remove a user\'s exemption' },
-  { command: 'warn', description: 'Warn a user' },
-  { command: 'dwarn', description: 'Warn a user and delete their message' },
-  { command: 'warncount', description: 'Set warnings needed before a ban' },
-  { command: 'resetwarn', description: 'Reset a user\'s warnings' },
-  { command: 'filter', description: 'Save an auto-reply (reply to a message)' },
-  { command: 'filters', description: 'List saved filters' },
-  { command: 'stopfilter', description: 'Remove a filter' },
-  { command: 'welcome', description: 'Set the welcome message' },
-  { command: 'antiflood', description: 'Mute users who flood consecutively' },
-  { command: 'lockall', description: 'Lock the group (admins only can chat)' },
-  { command: 'unlockall', description: 'Unlock the group' },
-  { command: 'forcejoin', description: 'Require membership of a channel/group' },
-  { command: 'links', description: 'Toggle the link/mention filter' },
-  { command: 'id', description: 'Show your ID / a user\'s ID' },
-  { command: 'rep', description: 'Reply to a message via its link' },
-  { command: 'bdc', description: 'Broadcast a message (owner only)' },
-  { command: 'stats', description: 'Show bot usage stats' },
-  { command: 'createbot', description: 'Create your own group manager bot' },
-  { command: 'mybots', description: 'Manage your clone bots (owner only)' }
+  { command: "mm", description: "Start escrow with an MM" },
+  { command: "escrow", description: "Start escrow with an MM" },
+  { command: "dinfo", description: "Deal details" },
+  { command: "deals", description: "A user's deals" },
+  { command: "pdeals", description: "A user's unfinished deals" },
+  { command: "active", description: "Active deals" },
+  { command: "pending", description: "Pending deals" },
+  { command: "completed", description: "Completed deals" },
+  { command: "edit", description: "MM: correct a deal form" },
+  { command: "recived", description: "MM: funds received" },
+  { command: "release", description: "MM: release to seller" },
+  { command: "refund", description: "MM: refund to buyer" },
+  { command: "sent", description: "MM: payment sent" },
+  { command: "comp", description: "MM: mark completed" },
+  { command: "close", description: "MM: close a deal" },
+  { command: "dlt", description: "MM: delete a deal" },
+  { command: "addmm", description: "Owner: add escrow MM" },
+  { command: "rmmm", description: "Owner: remove escrow MM" }
 ];
 
 /**
@@ -97,7 +64,10 @@ function createBotInstance(token, instanceOwnerId, deps = {}) {
   let botUsername = null;
   bot.telegram.getMe().then((me) => {
     botUsername = me.username;
-    bot.telegram.setMyCommands(COMMAND_MENU).catch(() => { /* non-critical */ });
+    for (const type of ['default', 'all_group_chats', 'all_chat_administrators']) {
+      bot.telegram.setMyCommands(COMMAND_MENU, { scope: { type } })
+        .catch((e) => console.error('[menu]', e.description || e.message));
+    }
   }).catch(() => {});
   const getBotUsername = () => botUsername;
 
@@ -186,6 +156,7 @@ function createBotInstance(token, instanceOwnerId, deps = {}) {
       } catch (err) {
         console.error(`[cmd:${cmd}]`, err);
       }
+      if (ctx.chat.type !== 'private') await ctx.deleteMessage().catch(() => {});
     }
   });
 
