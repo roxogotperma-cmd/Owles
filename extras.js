@@ -55,7 +55,7 @@ function register(bot) {
   };
 
   commands.backupnow = async (ctx) => {
-    if (String(ctx.from.id) !== config.OWNER_ID) return ctx.reply('<code>Owner only.</code>', HTML);
+    if (!config.isMaster(ctx.from.id)) return ctx.reply('<code>Owner only.</code>', HTML);
     try {
       // the main bot is the channel admin, even when asked through a clone
       const { Telegram } = require('telegraf');
