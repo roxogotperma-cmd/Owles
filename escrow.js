@@ -37,10 +37,10 @@ const tag = (p) => !p ? '<code>-</code>' : p.id
 const is = (p, u) => !!p && (p.id ? p.id === u.id : !!u.username && p.username.toLowerCase() === u.username.toLowerCase());
 const head = (d, title) => `<b>${title} | Deal <code>x${d.no}</code></b>\nBuyer: ${tag(d.buyer)}\nSeller: ${tag(d.seller)}\nMM: ${tag(d.mm)}`;
 const money = (d, n) => `<code>${d.cur === 'INR' ? '₹' : '$'}${Number(n.toFixed(2))}</code>`;
-const manages = (ctx, d) => ctx.from.id === d.mm.id || String(ctx.from.id) === config.OWNER_ID;
+const manages = (ctx, d) => ctx.from.id === d.mm.id || config.isMaster(ctx.from.id);
 
 async function isGcOwner(ctx) {
-  if (String(ctx.from.id) === config.OWNER_ID) return true;
+  if (config.isMaster(ctx.from.id)) return true;
   const m = await ctx.telegram.getChatMember(ctx.chat.id, ctx.from.id).catch(() => null);
   return m?.status === 'creator';
 }
@@ -69,6 +69,11 @@ function parseFields(text) {
 async function party(ctx, value) {
   const tm = (ctx.message.entities || []).find((x) => x.type === 'text_mention' && value.includes(ctx.message.text.substr(x.offset, x.length)));
   if (tm) return { id: tm.user.id, username: tm.user.username, name: tm.user.first_name };
+  const uid = value.match(/^\W*(\d{5,})\b/)?.[1];
+  if (uid) {
+    const m = await ctx.telegram.getChatMember(ctx.chat.id, Number(uid)).catch(() => null);
+    return { id: Number(uid), username: m?.user?.username, name: m?.user?.first_name };
+  }
   const username = value.match(/@(\w{4,32})/)?.[1];
   if (!username) return null;
   const { target } = await resolveTarget({ telegram: ctx.telegram, message: { entities: [] } }, '@' + username);
@@ -100,14 +105,14 @@ async function fill(ctx, d, text) {
   for (const k of FIELDS) if (got[k]) f[k] = String(got[k]).slice(0, 300);
   const missing = FIELDS.filter((k) => !f[k]);
   const cash = parseMoney(f.amt);
-  const buyer = f.buyer ? await party(ctx, f.buyer) : null;
-  const seller = f.seller ? await party(ctx, f.seller) : null;
+  const buyer = got.buyer || !d.buyer ? (f.buyer ? await party(ctx, f.buyer) : null) : d.buyer;
+  const seller = got.seller || !d.seller ? (f.seller ? await party(ctx, f.seller) : null) : d.seller;
   if (missing.length || !cash || !buyer || !seller) {
     const why = missing.length ? `Missing: <code>${missing.join(', ')}</code>` : !cash
-      ? 'Amount needs a currency, e.g. <code>$50</code> or <code>500 INR</code>' : 'Buyer and seller must be @usernames';
+      ? 'Amount needs a currency, e.g. <code>$50</code> or <code>500 INR</code>' : 'For buyer and seller give @username, user ID, or tag their name';
     return say(ctx, d, `<blockquote>Deal <code>x${d.no}</code>: ${why}. Reply to the form again.</blockquote>`);
   }
-  if (buyer.username && buyer.username.toLowerCase() === seller.username?.toLowerCase()) return say(ctx, d, '<blockquote>Buyer and seller cannot be the same person.</blockquote>');
+  if ((buyer.id && buyer.id === seller.id) || (buyer.username && buyer.username.toLowerCase() === seller.username?.toLowerCase())) return say(ctx, d, '<blockquote>Buyer and seller cannot be the same person.</blockquote>');
   if (!manages(ctx, d) && !is(buyer, ctx.from) && !is(seller, ctx.from)) return say(ctx, d, '<blockquote>Only the buyer, seller or MM can submit this form.</blockquote>');
   Object.assign(d, { f, buyer, seller, ...cash, filled: true, ok: {}, status: 'confirm' });
   save(d);
@@ -176,13 +181,14 @@ function register(bot) {
     track(ctx.chat.id, ctx.message.message_id, no);
     const msg = await say(ctx, d, `<b>Deal <code>x${no}</code> ... Provide deal details</b> | MM ${tag(d.mm)}
 Copy, fill and <b>reply to this message</b>:
-<pre>Buyer / seller = @ / @
+<pre>Buyer / seller =  / 
 Deal about= 
 Deal amount= 
 Time taken = 
 Condition= </pre>
 <blockquote>• Fee will not be refunded in any circumstances
-• Make sure to provide all the details correctly</blockquote>`);
+• Make sure to provide all the details correctly
+• Buyer / seller: @username, user ID or tag</blockquote>`);
     d.formMsg = msg.message_id;
     save(d);
   });
