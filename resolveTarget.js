@@ -13,7 +13,12 @@ async function resolveTarget(ctx, args) {
   const [first = '', ...more] = text.split(/\s+/);
   const rest = more.join(' ');
   if (first.startsWith('@')) {
-    const u = db.findUserByUsername(first) || await mtproto.resolveUsername(ctx.telegram.token, first);
+    let u = db.findUserByUsername(first);
+    if (!u && ctx.chat && ctx.chat.type !== 'private') {
+      const admins = await ctx.telegram.getChatAdministrators(ctx.chat.id).catch(() => []);
+      u = admins.map((a) => a.user).find((a) => a.username?.toLowerCase() === first.slice(1).toLowerCase());
+    }
+    u = u || await mtproto.resolveUsername(ctx.telegram.token, first);
     return u ? found(u, rest) : { target: null, rest, error: 'username_not_found' };
   }
   if (/^\d{5,}$/.test(first)) {
