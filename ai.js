@@ -1,5 +1,5 @@
 // Fallback extraction when the regex parser misses fields: Gemini first, then Grok.
-const PROMPT = 'Extract escrow deal fields from the text. Reply with JSON only, keys: amt, about, time, condition, buyer, seller. Use "" if absent, never guess. buyer and seller must be copied @usernames. Text:\n';
+const PROMPT = 'Extract escrow deal fields from the text. Reply with JSON only, keys: amt, about, time, condition, buyer, seller. Use "" if absent, never guess. buyer and seller must be copied exactly (@username, numeric ID or name). Text:\n';
 
 async function post(url, headers, body) {
   const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body), signal: AbortSignal.timeout(15000) });
