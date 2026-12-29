@@ -1,8 +1,13 @@
 require('dotenv').config();
 
+// OWNER_ID may hold several IDs: 111,222,333
+const ownerIds = String(process.env.OWNER_ID || '').split(/[\s,]+/).filter(Boolean);
+
 module.exports = {
   BOT_TOKEN: process.env.BOT_TOKEN,
-  OWNER_ID: String(process.env.OWNER_ID || ''),
+  OWNER_ID: ownerIds[0] || '',
+  OWNER_IDS: ownerIds,
+  isMaster: (id) => ownerIds.includes(String(id)),
   BACKUP_CHANNEL_ID: process.env.BACKUP_CHANNEL_ID,
   PORT: process.env.PORT || 10000,
   API_ID: process.env.API_ID ? parseInt(process.env.API_ID, 10) : null,
