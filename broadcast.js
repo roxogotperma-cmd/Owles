@@ -87,7 +87,7 @@ function register(bot, token, getRegistry) {
   }
 
   async function runGroupBroadcast(ctx, text) {
-    const isMaster = String(ctx.from.id) === config.OWNER_ID;
+    const isMaster = config.isMaster(ctx.from.id);
     const registry = getRegistry ? getRegistry() : {};
     const targets = []; // { telegram, chatId }
 
