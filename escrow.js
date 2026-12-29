@@ -63,11 +63,19 @@ function parseFields(text) {
     if (both[1].trim()) out.buyer = both[1].trim();
     if (both[2].trim()) out.seller = both[2].trim();
   }
-  // no labels at all: read the lines in the same order as the form
-  const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
-  const pair = lines[0]?.split('/');
-  if (!Object.keys(out).length && lines.length >= 5 && pair?.length === 2) {
-    Object.assign(out, { buyer: pair[0].trim(), seller: pair[1].trim(), about: lines[1], amt: lines[2], time: lines[3], condition: lines.slice(4).join(' ') });
+  // no labels at all: recognise each line by its content, in any order
+  if (!Object.keys(out).length) {
+    const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
+    const take = (test) => {
+      const n = lines.findIndex(test);
+      return n < 0 ? undefined : lines.splice(n, 1)[0];
+    };
+    const people = take((l) => l.split('/').length === 2 && /@|\d{5,}/.test(l)) || take((l) => l.split('/').length === 2);
+    if (people) [out.buyer, out.seller] = people.split('/').map((x) => x.trim());
+    out.amt = take((l) => l.length <= 20 && parseMoney(l));
+    out.time = take((l) => /^(\d+(\.\d+)?\s*(s|sec|m|min|mins|minutes?|h|hr|hrs|hours?|d|days?|w|weeks?)\b.{0,10}|instant)$/i.test(l));
+    [out.about] = lines;
+    out.condition = lines.slice(1).join(' ');
   }
   return out;
 }
@@ -86,9 +94,7 @@ async function party(ctx, value) {
   return { id: target?.id, username, name: target?.first_name };
 }
 
-async function sendConfirm(ctx, d) {
-  const mark = (ok) => ok ? '✅' : '⏳';
-  const sent = await say(ctx, d, `<b>Deal <code>x${d.no}</code> ... Deal details</b>
+const formText = (d) => `<b>Deal <code>x${d.no}</code> ... Deal details</b>
 Buyer / seller = ${tag(d.buyer)} / ${tag(d.seller)}
 MM = ${tag(d.mm)}
 Deal about= <code>${h(d.f.about)}</code>
@@ -96,7 +102,22 @@ Deal amount= ${money(d, d.amount)}
 Time taken = <code>${h(d.f.time)}</code>
 Condition= <code>${h(d.f.condition)}</code>
 <blockquote>• Fee will not be refunded in any circumstances
-• Make sure to provide all the details correctly</blockquote>
+• Make sure to provide all the details correctly</blockquote>`;
+
+const blankForm = (d) => `<b>Deal <code>x${d.no}</code> ... Provide deal details</b> | MM ${tag(d.mm)}
+Tap to copy, fill and <b>reply to this message</b>:
+<pre>Buyer / seller =  / 
+Deal about= 
+Deal amount= 
+Time taken = 
+Condition= </pre>
+<blockquote>• Fee will not be refunded in any circumstances
+• Make sure to provide all the details correctly
+• Buyer / seller: @username, user ID or tag</blockquote>`;
+
+async function sendConfirm(ctx, d) {
+  const mark = (ok) => ok ? '✅' : '⏳';
+  const sent = await say(ctx, d, `${formText(d)}
 Buyer ${mark(d.ok.buyer)}  Seller ${mark(d.ok.seller)}
 <i>Wrong details? MM: <code>/edit x${d.no}</code> with the corrected lines.</i>`,
   { reply_markup: { inline_keyboard: [[{ text: '✅ Confirm', callback_data: `cf:${d.no}` }]] } });
@@ -185,16 +206,7 @@ function register(bot) {
     const no = Number(q("INSERT INTO deals (chat_id, status, data) VALUES (?, 'form', '{}')").run(ctx.chat.id).lastInsertRowid);
     const d = { no, chat: ctx.chat.id, status: 'form', f: {}, ok: {}, mm: { id: row.user_id, username: row.username, name: row.name } };
     track(ctx.chat.id, ctx.message.message_id, no);
-    const msg = await say(ctx, d, `<b>Deal <code>x${no}</code> ... Provide deal details</b> | MM ${tag(d.mm)}
-Copy, fill and <b>reply to this message</b>:
-<pre>Buyer / seller =  / 
-Deal about= 
-Deal amount= 
-Time taken = 
-Condition= </pre>
-<blockquote>• Fee will not be refunded in any circumstances
-• Make sure to provide all the details correctly
-• Buyer / seller: @username, user ID or tag</blockquote>`);
+    const msg = await say(ctx, d, blankForm(d));
     d.formMsg = msg.message_id;
     save(d);
   });
@@ -249,6 +261,30 @@ Seller: ${tag(d.seller)}
 
   onDeal('dinfo', async (ctx, d) => {
     await say(ctx, d, `${head(d, d.status.toUpperCase())}\n<blockquote>Amount: ${d.amount ? money(d, d.amount) : '-'}\nAbout: ${h(d.f.about || '-')}\nTime: ${h(d.f.time || '-')}\nCondition: ${h(d.f.condition || '-')}</blockquote>`);
+  }, false);
+
+  onDeal('form', async (ctx, d) => {
+    if (d.status === 'confirm') return sendConfirm(ctx, d);
+    if (d.status !== 'form') return say(ctx, d, formText(d));
+    const msg = await say(ctx, d, blankForm(d));
+    d.formMsg = msg.message_id;
+    save(d);
+  }, false);
+
+  onDeal('info', async (ctx, d) => {
+    const cash = (n) => n === undefined ? '-' : money(d, n);
+    const who = (p) => p ? `${tag(p)}${p.id ? ` (<code>${p.id}</code>)` : ''}` : '-';
+    await say(ctx, d, `<b>Full info | Deal <code>x${d.no}</code></b>
+Status: <code>${d.status}</code>${d.action ? ` (${d.action})` : ''}
+Buyer: ${who(d.buyer)} ${d.ok.buyer ? '✅' : ''}
+Seller: ${who(d.seller)} ${d.ok.seller ? '✅' : ''}
+MM: ${who(d.mm)}
+<blockquote>About: ${h(d.f.about || '-')}
+Amount: ${cash(d.amount)}
+Fee: ${cash(d.fee)}
+Total payable: ${d.fee === undefined ? '-' : cash(d.amount + d.fee)}
+Time: ${h(d.f.time || '-')}
+Condition: ${h(d.f.condition || '-')}</blockquote>`);
   }, false);
 
   for (const [name, statuses] of Object.entries(GROUPS)) {
