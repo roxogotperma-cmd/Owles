@@ -9,7 +9,7 @@ const config = require('./config');
  * their bot even if they aren't formally a Telegram admin there.
  */
 function isOwner(ctx) {
-  if (String(ctx.from.id) === config.OWNER_ID) return true;
+  if (config.isMaster(ctx.from.id)) return true;
   if (ctx.instanceOwnerId && String(ctx.from.id) === String(ctx.instanceOwnerId)) return true;
   return false;
 }
