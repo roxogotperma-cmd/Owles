@@ -65,10 +65,10 @@ function register(bot, launchCloneFn) {
       { parse_mode: 'HTML' }
     );
 
-    if (config.OWNER_ID) {
+    for (const ownerId of config.OWNER_IDS) {
       try {
         await ctx.telegram.sendMessage(
-          config.OWNER_ID,
+          ownerId,
           `${e('🤖')} <b>New Bot Request</b>\n${e('📝')} Name: ${htmlEscape(data.name)}\n${e('🔤')} Username: @${me.username}\n` +
           `${e('👤')} Owner ID: <code>${data.ownerId}</code>\n${e('👤')} Requested by: <code>${ctx.from.id}</code>`,
           {
