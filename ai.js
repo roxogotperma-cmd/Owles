@@ -3,13 +3,14 @@ const PROMPT = 'Extract escrow deal fields from the text. Reply with JSON only, 
 
 async function post(url, headers, body) {
   const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body), signal: AbortSignal.timeout(15000) });
-  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  if (!r.ok) throw new Error(`${new URL(url).hostname} HTTP ${r.status}: ${(await r.text()).slice(0, 200)}`);
   return r.json();
 }
 
-async function extract(text) {
+async function extract(text, errors = []) {
   const { GEMINI_API_KEY: g, GROK_API_KEY: x } = process.env;
   const providers = [];
+  if (!g && !x) errors.push('GEMINI_API_KEY and GROK_API_KEY are not set');
   if (g) providers.push(async () => {
     const model = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
     const j = await post(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
@@ -23,7 +24,7 @@ async function extract(text) {
   });
   for (const run of providers) {
     try { return JSON.parse((await run()).match(/\{[\s\S]*\}/)[0]); }
-    catch (e) { console.error('[ai]', e.message); }
+    catch (e) { console.error('[ai]', e.message); errors.push(e.message); }
   }
   return {};
 }
